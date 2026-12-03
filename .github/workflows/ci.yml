@@ -12,6 +12,33 @@ permissions:
   contents: read
 
 jobs:
+  # Each PR bumps the version in pyproject.toml by hand; Release publishes whatever main holds.
+  version-check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clone
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q .
+          git -c http.extraHeader="Authorization: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
+            fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+
+      - name: Fail if the version is already released
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(uv version --short)"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" >/dev/null 2>&1; then
+            echo "::error file=pyproject.toml::v$version is already released. Bump the version in pyproject.toml."
+            exit 1
+          fi
+          echo "v$version is not released yet."
+
   check:
     runs-on: ubuntu-latest
     steps:
@@ -55,11 +82,8 @@ jobs:
 
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
-      # pyproject.toml holds a placeholder version; the release's is the tag name.
       - name: Build
-        run: |
-          uv version "${GITHUB_REF_NAME#v}" --no-sync
-          uv build --no-sources
+        run: uv build --no-sources
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

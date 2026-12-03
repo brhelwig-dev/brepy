@@ -46,20 +46,26 @@ jobs:
     outputs:
       version: ${{ steps.tag.outputs.version }}
     steps:
-      # YY.DOY.MMMM in UTC: year, day of the year, minute of the day. Not zero-padded,
-      # since PEP 440 drops leading zeros and the tag must equal the package version.
-      # The tag points at the commit `check` tested; nothing is committed. Builds read
-      # the version from the tag name, since pyproject.toml holds only a placeholder.
-      - name: Tag the release
+      - name: Clone
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q .
+          git -c http.extraHeader="Authorization: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
+            fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+
+      # The version is bumped by hand in each PR (calver: YY.DOY.MMMM, not zero-padded).
+      - name: Read the version
         id: tag
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
         run: |
-          set -- $(date -u '+%y %j %H %M')
-          version="$((10#$1)).$((10#$2)).$((10#$3 * 60 + 10#$4))"
-          if ! gh api "repos/$GH_REPO/git/refs" -f "ref=refs/tags/v$version" -f "sha=$GITHUB_SHA" >/dev/null; then
-            echo "::error::could not create v$version (if it already exists, run the release again next minute)"
+          version="$(uv version --short)"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" >/dev/null 2>&1; then
+            echo "::error file=pyproject.toml::v$version is already released. Bump the version in pyproject.toml."
             exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
@@ -72,7 +78,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "v$VERSION" --verify-tag --generate-notes --title "v$VERSION"
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --generate-notes --title "v$VERSION"
           gh workflow run ci.yml --ref "v$VERSION"
 
   image:
@@ -84,4 +90,3 @@ jobs:
     with:
       ref: refs/tags/v${{ needs.release.outputs.version }}
       tag: ${{ needs.release.outputs.version }}
-      version: ${{ needs.release.outputs.version }}
