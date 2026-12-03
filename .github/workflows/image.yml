@@ -1,6 +1,7 @@
 name: Image
 
-# Builds the container image from `ref` for amd64 and arm64 and pushes it to ghcr as `tag`.
+# Builds the container image from `ref` for amd64 and arm64 and pushes it to ghcr as `tag`
+# (a leading "v" is dropped, so release tag v1.2.3 becomes image tag 1.2.3).
 on:
   workflow_call:
     inputs:
@@ -80,6 +81,7 @@ jobs:
           TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: |
+          TAG="${TAG#v}"
           repo="ghcr.io/${GITHUB_REPOSITORY,,}"
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker buildx imagetools create -t "$repo:$TAG" $(printf "$repo@sha256:%s " $(ls digests))

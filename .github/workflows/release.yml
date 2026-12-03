@@ -40,14 +40,9 @@ jobs:
     needs: check
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment:
-      name: pypi
-      url: https://pypi.org/project/brepy/
     permissions:
       contents: write
-      id-token: write
-    outputs:
-      version: ${{ steps.tag.outputs.version }}
+      actions: write
     steps:
       - name: Clone
         env:
@@ -62,7 +57,6 @@ jobs:
 
       # The version is bumped by hand in each PR (calver: YY.DOY.MMMM, not zero-padded).
       - name: Read the version
-        id: tag
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -72,27 +66,14 @@ jobs:
             exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - name: Build
-        run: uv build --no-sources
-
-      # Publish first: a failed upload leaves no release or tag behind.
-      - name: Publish to PyPI with trusted publishing
-        run: uv publish --trusted-publishing always
-
-      - name: Create the GitHub release and tag
+      # Only the tag is created here. The pypi environment and PyPI's trusted publisher
+      # only accept CI running on a tag, so a CI run dispatched on the tag publishes to
+      # PyPI and then creates the GitHub release and image. If publishing fails, re-run
+      # that CI run; the tag stays.
+      - name: Tag the release and dispatch CI on it
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: gh release create "v$VERSION" --target "$GITHUB_SHA" --generate-notes --title "v$VERSION"
-
-  image:
-    needs: release
-    permissions:
-      contents: read
-      packages: write
-    uses: ./.github/workflows/image.yml
-    with:
-      ref: refs/tags/v${{ needs.release.outputs.version }}
-      tag: ${{ needs.release.outputs.version }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/v$VERSION" -f "sha=$GITHUB_SHA" >/dev/null
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "v$VERSION"
