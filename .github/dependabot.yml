@@ -5,6 +5,9 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    # Also update indirect dependencies, not only the ones listed directly.
+    allow:
+      - dependency-type: all
     groups:
       docker:
         patterns: ["*"]
@@ -16,6 +19,9 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    # Also update indirect dependencies, not only the ones listed directly.
+    allow:
+      - dependency-type: all
     groups:
       github-actions:
         patterns: ["*"]
@@ -27,6 +33,9 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    # Also update indirect dependencies, not only the ones listed directly.
+    allow:
+      - dependency-type: all
     groups:
       python:
         patterns: ["*"]
