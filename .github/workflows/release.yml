@@ -40,9 +40,12 @@ jobs:
     needs: check
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/brepy/
     permissions:
       contents: write
-      actions: write
+      id-token: write
     outputs:
       version: ${{ steps.tag.outputs.version }}
     steps:
@@ -71,15 +74,18 @@ jobs:
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      # The pypi environment and PyPI's trusted publisher only accept CI running on a tag,
-      # so publishing happens in a CI run dispatched on the new tag.
-      - name: Create the GitHub release and publish to PyPI
+      - name: Build
+        run: uv build --no-sources
+
+      # Publish first: a failed upload leaves no release or tag behind.
+      - name: Publish to PyPI with trusted publishing
+        run: uv publish --trusted-publishing always
+
+      - name: Create the GitHub release and tag
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: |
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --generate-notes --title "v$VERSION"
-          gh workflow run ci.yml --ref "v$VERSION"
+        run: gh release create "v$VERSION" --target "$GITHUB_SHA" --generate-notes --title "v$VERSION"
 
   image:
     needs: release
