@@ -44,7 +44,7 @@ wheels = [
 
 [[package]]
 name = "brepy"
-version = "0.0.0"
+version = "26.337.1200"
 source = { editable = "." }
 dependencies = [
     { name = "build123d" },

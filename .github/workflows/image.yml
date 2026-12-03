@@ -10,10 +10,6 @@ on:
       tag:
         type: string
         required: true
-      # Package version to stamp into pyproject.toml before building; empty keeps the placeholder.
-      version:
-        type: string
-        default: ""
 
 permissions:
   contents: read
@@ -43,15 +39,6 @@ jobs:
           git -c http.extraHeader="Authorization: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
             fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$REF"
           git checkout -q FETCH_HEAD
-
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        if: inputs.version != ''
-
-      - name: Set the package version
-        if: inputs.version != ''
-        env:
-          VERSION: ${{ inputs.version }}
-        run: uv version "$VERSION" --no-sync
 
       - name: Build and push by digest
         env:
