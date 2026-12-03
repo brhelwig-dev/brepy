@@ -44,29 +44,9 @@ jobs:
       contents: write
       actions: write
     steps:
-      - name: Clone
-        env:
-          TOKEN: ${{ github.token }}
-        run: |
-          git init -q .
-          git -c http.extraHeader="Authorization: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
-            fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
-          git checkout -q FETCH_HEAD
-
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-
-      # The version is bumped by hand in each PR (calver: YY.DOY.MMMM, not zero-padded).
-      - name: Read the version
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version="$(uv version --short)"
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" >/dev/null 2>&1; then
-            echo "::error file=pyproject.toml::v$version is already released. Bump the version in pyproject.toml."
-            exit 1
-          fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-
+      # YY.DOY.MMMM in UTC: year, day of the year, minute of the day. Not zero-padded,
+      # since PEP 440 drops leading zeros and the tag must equal the package version.
+      # Nothing is committed: hatch-vcs reads the package version from the tag.
       # Only the tag is created here. The pypi environment and PyPI's trusted publisher
       # only accept CI running on a tag, so a CI run dispatched on the tag publishes to
       # PyPI and then creates the GitHub release and image. If publishing fails, re-run
@@ -75,5 +55,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/v$VERSION" -f "sha=$GITHUB_SHA" >/dev/null
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "v$VERSION"
+          set -- $(date -u '+%y %j %H %M')
+          version="$((10#$1)).$((10#$2)).$((10#$3 * 60 + 10#$4))"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" >/dev/null 2>&1; then
+            echo "::error::v$version already exists; run the release again next minute"
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/v$version" -f "sha=$GITHUB_SHA" >/dev/null
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "v$version"

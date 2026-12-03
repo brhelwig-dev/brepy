@@ -3,6 +3,8 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl git libgl1 libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 COPY . /src
+# .git is not copied, so release builds pass the version in; others use the fallback.
+ARG SETUPTOOLS_SCM_PRETEND_VERSION
 RUN uv export --project /src --locked --no-hashes --no-emit-project --format requirements-txt > /tmp/requirements.txt \
     && uv pip install --system --no-cache -r /tmp/requirements.txt /src \
     && rm -rf /src /tmp/requirements.txt

@@ -1,7 +1,8 @@
 name: Image
 
 # Builds the container image from `ref` for amd64 and arm64 and pushes it to ghcr as `tag`
-# (a leading "v" is dropped, so release tag v1.2.3 becomes image tag 1.2.3).
+# (a leading "v" is dropped, so release tag v1.2.3 becomes image tag 1.2.3). A tag other
+# than "latest" is also the package version, since the image build has no git metadata.
 on:
   workflow_call:
     inputs:
@@ -45,10 +46,14 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
           ARCH: ${{ matrix.arch }}
+          TAG: ${{ inputs.tag }}
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker buildx create --use
+          version="${TAG#v}"
+          [ "$version" = latest ] && version=""
           docker buildx build --platform "linux/$ARCH" --pull --no-cache \
+            --build-arg "SETUPTOOLS_SCM_PRETEND_VERSION=$version" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --output "type=image,name=ghcr.io/${GITHUB_REPOSITORY,,},push-by-digest=true,name-canonical=true,push=true" \
             --metadata-file metadata.json -f Containerfile .
