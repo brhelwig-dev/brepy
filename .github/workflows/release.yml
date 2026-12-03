@@ -56,6 +56,8 @@ jobs:
 
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
+      # The version bump commit is pushed only as the tag (main requires pull requests),
+      # so main's pyproject version stays stale; the tagged commit carries the real one.
       # YY.DOY.MMMM in UTC: year, day of the year, minute of the day. Not zero-padded,
       # since PEP 440 drops leading zeros and the tag must equal the package version.
       - name: Tag the release
@@ -75,7 +77,7 @@ jobs:
           git -c user.name="github-actions[bot]" \
             -c user.email="41898783+github-actions[bot]@users.noreply.github.com" \
             commit -q -am "Release $version"
-          git -c http.extraHeader="$auth" push -q --atomic "$remote" HEAD:refs/heads/main "HEAD:refs/tags/v$version"
+          git -c http.extraHeader="$auth" push -q "$remote" "HEAD:refs/tags/v$version"
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
