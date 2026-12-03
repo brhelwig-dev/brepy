@@ -55,8 +55,11 @@ jobs:
 
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
+      # pyproject.toml holds a placeholder version; the release's is the tag name.
       - name: Build
-        run: uv build --no-sources
+        run: |
+          uv version "${GITHUB_REF_NAME#v}" --no-sync
+          uv build --no-sources
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

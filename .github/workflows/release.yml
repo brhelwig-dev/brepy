@@ -18,7 +18,7 @@ jobs:
         run: |
           git init -q .
           git -c http.extraHeader="Authorization: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
-            fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_REF"
+            fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
           git checkout -q FETCH_HEAD
 
       - name: Install OCP's system libraries
@@ -38,6 +38,7 @@ jobs:
 
   release:
     needs: check
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -45,39 +46,22 @@ jobs:
     outputs:
       version: ${{ steps.tag.outputs.version }}
     steps:
-      - name: Clone
-        env:
-          TOKEN: ${{ github.token }}
-        run: |
-          git init -q .
-          git -c http.extraHeader="Authorization: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
-            fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" refs/heads/main
-          git checkout -q FETCH_HEAD
-
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-
-      # The version bump commit is pushed only as the tag (main requires pull requests),
-      # so main's pyproject version stays stale; the tagged commit carries the real one.
       # YY.DOY.MMMM in UTC: year, day of the year, minute of the day. Not zero-padded,
       # since PEP 440 drops leading zeros and the tag must equal the package version.
+      # The tag points at the commit `check` tested; nothing is committed. Builds read
+      # the version from the tag name, since pyproject.toml holds only a placeholder.
       - name: Tag the release
         id: tag
         env:
-          TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -- $(date -u '+%y %j %H %M')
           version="$((10#$1)).$((10#$2)).$((10#$3 * 60 + 10#$4))"
-          auth="Authorization: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
-          remote="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          if git -c http.extraHeader="$auth" ls-remote --exit-code --tags "$remote" "refs/tags/v$version" >/dev/null; then
-            echo "::error::v$version already exists; run the release again next minute"
+          if ! gh api "repos/$GH_REPO/git/refs" -f "ref=refs/tags/v$version" -f "sha=$GITHUB_SHA" >/dev/null; then
+            echo "::error::could not create v$version (if it already exists, run the release again next minute)"
             exit 1
           fi
-          uv version "$version" --no-sync
-          git -c user.name="github-actions[bot]" \
-            -c user.email="41898783+github-actions[bot]@users.noreply.github.com" \
-            commit -q -am "Release $version"
-          git -c http.extraHeader="$auth" push -q "$remote" "HEAD:refs/tags/v$version"
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -100,3 +84,4 @@ jobs:
     with:
       ref: refs/tags/v${{ needs.release.outputs.version }}
       tag: ${{ needs.release.outputs.version }}
+      version: ${{ needs.release.outputs.version }}
