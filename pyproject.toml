@@ -1,6 +1,6 @@
 [project]
 name = "brepy"
-version = "26.337.1200"
+dynamic = ["version"]
 description = "Build, export and preview build123d model scripts"
 readme = "README.md"
 license = "MIT"
@@ -23,8 +23,15 @@ viewer = [
 brepy = "brepy.cli:main"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
+
+# The version comes from the git tag (vYY.DOY.MMMM, created by the Release workflow).
+# Untagged commits get a dev version; builds without git metadata (the container
+# image, where .git is ignored) use SETUPTOOLS_SCM_PRETEND_VERSION or the fallback.
+[tool.hatch.version]
+source = "vcs"
+fallback-version = "0.0.0"
 
 [dependency-groups]
 dev = [
