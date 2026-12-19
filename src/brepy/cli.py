@@ -71,7 +71,6 @@ def parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    # Don't leave __pycache__ folders next to the user's model scripts.
     sys.dont_write_bytecode = True
     args = parser().parse_args(argv)
     path = args.model.resolve()
