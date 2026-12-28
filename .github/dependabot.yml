@@ -1,43 +1,37 @@
 version: 2
+
+multi-ecosystem-groups:
+  all:
+    schedule:
+      interval: monthly
+
 updates:
   - package-ecosystem: docker
     directory: /
-    schedule:
-      interval: weekly
-      day: monday
+    multi-ecosystem-group: all
+    patterns: ["*"]
     # Also update indirect dependencies, not only the ones listed directly.
     allow:
       - dependency-type: all
-    groups:
-      docker:
-        patterns: ["*"]
     cooldown:
       default-days: 14
 
   - package-ecosystem: github-actions
     directory: /
-    schedule:
-      interval: weekly
-      day: monday
+    multi-ecosystem-group: all
+    patterns: ["*"]
     # Also update indirect dependencies, not only the ones listed directly.
     allow:
       - dependency-type: all
-    groups:
-      github-actions:
-        patterns: ["*"]
     cooldown:
       default-days: 14
 
   - package-ecosystem: uv
     directory: /
-    schedule:
-      interval: weekly
-      day: monday
+    multi-ecosystem-group: all
+    patterns: ["*"]
     # Also update indirect dependencies, not only the ones listed directly.
     allow:
       - dependency-type: all
-    groups:
-      python:
-        patterns: ["*"]
     cooldown:
       default-days: 14
