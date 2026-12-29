@@ -1,0 +1,7 @@
+ARG BASE=ghcr.io/brhelwig-dev/dev-container:latest
+FROM ${BASE}
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+USER dev

@@ -1,0 +1,17 @@
+{
+  "name": "brepy",
+  "build": { "dockerfile": "Containerfile" },
+  "remoteUser": "dev",
+  "updateRemoteUserUID": false,
+  "runArgs": [
+    "--userns=keep-id:uid=1000,gid=1000",
+    "--cap-drop=all",
+    "--security-opt=no-new-privileges"
+  ],
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/brepy,type=bind",
+  "workspaceFolder": "/workspaces/brepy",
+  "mounts": [
+    "source=${localWorkspaceFolder}/.devcontainer,target=/workspaces/brepy/.devcontainer,type=bind,readonly",
+    "source=${localWorkspaceFolder}/.git,target=/workspaces/brepy/.git,type=bind,readonly"
+  ]
+}
