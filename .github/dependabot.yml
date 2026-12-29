@@ -7,7 +7,7 @@ multi-ecosystem-groups:
 
 updates:
   - package-ecosystem: docker
-    directories: ["/", "/.devcontainer"]
+    directory: /
     multi-ecosystem-group: all
     patterns: ["*"]
     # Also update indirect dependencies, not only the ones listed directly.
